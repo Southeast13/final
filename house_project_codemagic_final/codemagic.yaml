@@ -1,0 +1,47 @@
+workflows:
+  android-build:
+    name: Android Debug+Release Build
+    max_build_duration: 90
+    environment:
+      java: 17
+      android:
+        image: android-34
+    scripts:
+      - name: Prepare Gradle
+        script: |
+          set -e
+          echo "Looking for gradle..."
+          if [ -x "./gradlew" ]; then
+            echo "Using project gradlew"
+            chmod +x ./gradlew || true
+            export GRADLE_CMD="./gradlew"
+          elif command -v gradle >/dev/null 2>&1; then
+            echo "Using system gradle"
+            export GRADLE_CMD="gradle"
+          else
+            echo "Downloading Gradle 8.9..."
+            wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip -O /tmp/gradle.zip
+            unzip -q /tmp/gradle.zip -d /tmp
+            export PATH=/tmp/gradle-8.9/bin:$PATH
+            export GRADLE_CMD="gradle"
+          fi
+          echo "GRADLE_CMD=$GRADLE_CMD"
+      - name: Clean project
+        script: |
+          set -e
+          if [ -z "$GRADLE_CMD" ]; then echo "GRADLE_CMD not set"; exit 1; fi
+          $GRADLE_CMD clean
+      - name: Build debug APK
+        script: |
+          set -e
+          if [ -z "$GRADLE_CMD" ]; then echo "GRADLE_CMD not set"; exit 1; fi
+          $GRADLE_CMD assembleDebug
+      - name: Build release APK
+        script: |
+          set -e
+          if [ -z "$GRADLE_CMD" ]; then echo "GRADLE_CMD not set"; exit 1; fi
+          # assembleRelease will use debug signing if no keystore provided; it still produces an APK
+          $GRADLE_CMD assembleRelease
+    artifacts:
+      - app/build/outputs/**/*.apk
+      - app/build/outputs/**/*.aab
